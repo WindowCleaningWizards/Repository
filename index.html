@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Countdown & Stopwatch</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      padding: 24px;
+    }
+
+    /* Tab Switcher */
+    .tabs {
+      display: flex;
+      background: #1e293b;
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 32px;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 12px;
+      text-align: center;
+      border: none;
+      background: none;
+      color: #94a3b8;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 10px;
+      transition: all 0.2s;
+    }
+
+    .tab.active {
+      background: #3b82f6;
+      color: #fff;
+    }
+
+    /* Display */
+    .time-display {
+      font-size: 72px;
+      font-weight: 700;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 2px;
+      padding: 40px 0;
+      color: #f1f5f9;
+    }
+
+    .time-display .milliseconds {
+      font-size: 36px;
+      color: #64748b;
+    }
+
+    /* Countdown Input */
+    .countdown-input {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 32px;
+      align-items: center;
+    }
+
+    .countdown-input .time-field {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .countdown-input input {
+      width: 80px;
+      padding: 12px 8px;
+      text-align: center;
+      font-size: 28px;
+      font-weight: 700;
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 10px;
+      color: #f1f5f9;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .countdown-input input:focus {
+      border-color: #3b82f6;
+    }
+
+    .countdown-input label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #64748b;
+    }
+
+    .countdown-input .separator {
+      font-size: 28px;
+      font-weight: 700;
+      color: #475569;
+      padding-bottom: 22px;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 32px;
+    }
+
+    .btn {
+      padding: 14px 32px;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+      min-width: 110px;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-start {
+      background: #22c55e;
+      color: #fff;
+    }
+
+    .btn-start:hover {
+      background: #16a34a;
+    }
+
+    .btn-pause {
+      background: #f59e0b;
+      color: #fff;
+    }
+
+    .btn-pause:hover {
+      background: #d97706;
+    }
+
+    .btn-reset {
+      background: #334155;
+      color: #cbd5e1;
+    }
+
+    .btn-reset:hover {
+      background: #475569;
+    }
+
+    .btn-lap {
+      background: #6366f1;
+      color: #fff;
+    }
+
+    .btn-lap:hover {
+      background: #4f46e5;
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Laps */
+    .laps {
+      margin-top: 32px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .laps::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .laps::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+
+    .lap-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 16px;
+      border-bottom: 1px solid #1e293b;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lap-item .lap-label {
+      color: #94a3b8;
+    }
+
+    .lap-item .lap-time {
+      color: #e2e8f0;
+      font-weight: 500;
+    }
+
+    /* Progress ring for countdown */
+    .progress-container {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    .progress-ring {
+      transform: rotate(-90deg);
+    }
+
+    .progress-ring-bg {
+      stroke: #1e293b;
+    }
+
+    .progress-ring-fill {
+      stroke: #3b82f6;
+      transition: stroke-dashoffset 0.1s linear;
+    }
+
+    .finished .progress-ring-fill {
+      stroke: #ef4444;
+    }
+
+    .finished .time-display {
+      color: #ef4444;
+      animation: blink 1s step-end infinite;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0.3; }
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="tabs">
+      <button class="tab active" data-mode="countdown">Countdown</button>
+      <button class="tab" data-mode="stopwatch">Stopwatch</button>
+    </div>
+
+    <!-- Countdown Mode -->
+    <div id="countdown-mode">
+      <div class="countdown-input" id="countdown-setup">
+        <div class="time-field">
+          <input type="number" id="input-hours" min="0" max="99" value="0" placeholder="0">
+          <label>Hours</label>
+        </div>
+        <span class="separator">:</span>
+        <div class="time-field">
+          <input type="number" id="input-minutes" min="0" max="59" value="5" placeholder="0">
+          <label>Minutes</label>
+        </div>
+        <span class="separator">:</span>
+        <div class="time-field">
+          <input type="number" id="input-seconds" min="0" max="59" value="0" placeholder="0">
+          <label>Seconds</label>
+        </div>
+      </div>
+
+      <div class="progress-container hidden" id="countdown-progress">
+        <svg class="progress-ring" width="200" height="200">
+          <circle class="progress-ring-bg" cx="100" cy="100" r="90" fill="none" stroke-width="6"/>
+          <circle class="progress-ring-fill" cx="100" cy="100" r="90" fill="none" stroke-width="6"
+                  stroke-linecap="round" stroke-dasharray="565.49" stroke-dashoffset="0"/>
+        </svg>
+      </div>
+
+      <div class="time-display" id="countdown-display">05:00</div>
+
+      <div class="controls">
+        <button class="btn btn-start" id="countdown-start">Start</button>
+        <button class="btn btn-reset" id="countdown-reset">Reset</button>
+      </div>
+    </div>
+
+    <!-- Stopwatch Mode -->
+    <div id="stopwatch-mode" class="hidden">
+      <div class="time-display" id="stopwatch-display">00:00<span class="milliseconds">.00</span></div>
+
+      <div class="controls">
+        <button class="btn btn-start" id="stopwatch-start">Start</button>
+        <button class="btn btn-lap" id="stopwatch-lap" disabled>Lap</button>
+        <button class="btn btn-reset" id="stopwatch-reset">Reset</button>
+      </div>
+
+      <div class="laps" id="laps-list"></div>
+    </div>
+  </div>
+
+  <script>
+    // ---- Tab switching ----
+    const tabs = document.querySelectorAll('.tab');
+    const countdownMode = document.getElementById('countdown-mode');
+    const stopwatchMode = document.getElementById('stopwatch-mode');
+
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        tabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        if (tab.dataset.mode === 'countdown') {
+          countdownMode.classList.remove('hidden');
+          stopwatchMode.classList.add('hidden');
+        } else {
+          countdownMode.classList.add('hidden');
+          stopwatchMode.classList.remove('hidden');
+        }
+      });
+    });
+
+    // ---- Countdown Timer ----
+    const countdownDisplay = document.getElementById('countdown-display');
+    const countdownStartBtn = document.getElementById('countdown-start');
+    const countdownResetBtn = document.getElementById('countdown-reset');
+    const countdownSetup = document.getElementById('countdown-setup');
+    const countdownProgress = document.getElementById('countdown-progress');
+    const progressFill = document.querySelector('.progress-ring-fill');
+    const inputH = document.getElementById('input-hours');
+    const inputM = document.getElementById('input-minutes');
+    const inputS = document.getElementById('input-seconds');
+
+    const CIRCUMFERENCE = 2 * Math.PI * 90; // ~565.49
+
+    let countdownInterval = null;
+    let countdownRemaining = 0; // ms remaining
+    let countdownTotal = 0;     // total ms set
+    let countdownRunning = false;
+
+    function formatCountdown(ms) {
+      if (ms < 0) ms = 0;
+      const totalSec = Math.ceil(ms / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      if (h > 0) {
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateCountdownDisplay() {
+      countdownDisplay.textContent = formatCountdown(countdownRemaining);
+      // Update progress ring
+      const fraction = countdownTotal > 0 ? countdownRemaining / countdownTotal : 1;
+      const offset = CIRCUMFERENCE * (1 - fraction);
+      progressFill.style.strokeDashoffset = offset;
+    }
+
+    function getInputMs() {
+      const h = Math.max(0, parseInt(inputH.value) || 0);
+      const m = Math.max(0, parseInt(inputM.value) || 0);
+      const s = Math.max(0, parseInt(inputS.value) || 0);
+      return (h * 3600 + m * 60 + s) * 1000;
+    }
+
+    // Keep display in sync with inputs
+    [inputH, inputM, inputS].forEach(el => {
+      el.addEventListener('input', () => {
+        if (!countdownRunning && countdownRemaining === 0) {
+          const ms = getInputMs();
+          countdownDisplay.textContent = formatCountdown(ms);
+        }
+      });
+    });
+
+    countdownStartBtn.addEventListener('click', () => {
+      if (countdownRunning) {
+        // Pause
+        clearInterval(countdownInterval);
+        countdownRunning = false;
+        countdownStartBtn.textContent = 'Resume';
+        countdownStartBtn.classList.remove('btn-pause');
+        countdownStartBtn.classList.add('btn-start');
+        return;
+      }
+
+      // Start or Resume
+      if (countdownRemaining <= 0) {
+        // Fresh start
+        countdownTotal = getInputMs();
+        if (countdownTotal <= 0) return;
+        countdownRemaining = countdownTotal;
+        countdownSetup.classList.add('hidden');
+        countdownProgress.classList.remove('hidden');
+        countdownDisplay.parentElement.classList.remove('finished');
+      }
+
+      countdownRunning = true;
+      countdownStartBtn.textContent = 'Pause';
+      countdownStartBtn.classList.remove('btn-start');
+      countdownStartBtn.classList.add('btn-pause');
+
+      let lastTick = Date.now();
+      countdownInterval = setInterval(() => {
+        const now = Date.now();
+        countdownRemaining -= (now - lastTick);
+        lastTick = now;
+
+        if (countdownRemaining <= 0) {
+          countdownRemaining = 0;
+          clearInterval(countdownInterval);
+          countdownRunning = false;
+          countdownStartBtn.textContent = 'Start';
+          countdownStartBtn.classList.remove('btn-pause');
+          countdownStartBtn.classList.add('btn-start');
+          countdownDisplay.parentElement.classList.add('finished');
+        }
+
+        updateCountdownDisplay();
+      }, 50);
+
+      updateCountdownDisplay();
+    });
+
+    countdownResetBtn.addEventListener('click', () => {
+      clearInterval(countdownInterval);
+      countdownRunning = false;
+      countdownRemaining = 0;
+      countdownTotal = 0;
+      countdownStartBtn.textContent = 'Start';
+      countdownStartBtn.classList.remove('btn-pause');
+      countdownStartBtn.classList.add('btn-start');
+      countdownSetup.classList.remove('hidden');
+      countdownProgress.classList.add('hidden');
+      countdownDisplay.parentElement.classList.remove('finished');
+      countdownDisplay.textContent = formatCountdown(getInputMs());
+    });
+
+    // Init display
+    countdownDisplay.textContent = formatCountdown(getInputMs());
+
+    // ---- Stopwatch ----
+    const stopwatchDisplay = document.getElementById('stopwatch-display');
+    const stopwatchStartBtn = document.getElementById('stopwatch-start');
+    const stopwatchLapBtn = document.getElementById('stopwatch-lap');
+    const stopwatchResetBtn = document.getElementById('stopwatch-reset');
+    const lapsList = document.getElementById('laps-list');
+
+    let stopwatchInterval = null;
+    let stopwatchElapsed = 0;
+    let stopwatchRunning = false;
+    let laps = [];
+
+    function formatStopwatch(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      const cs = Math.floor((ms % 1000) / 10);
+
+      let main;
+      if (h > 0) {
+        main = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      } else {
+        main = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+      return { main, cs: String(cs).padStart(2, '0') };
+    }
+
+    function updateStopwatchDisplay() {
+      const { main, cs } = formatStopwatch(stopwatchElapsed);
+      stopwatchDisplay.innerHTML = `${main}<span class="milliseconds">.${cs}</span>`;
+    }
+
+    stopwatchStartBtn.addEventListener('click', () => {
+      if (stopwatchRunning) {
+        // Pause
+        clearInterval(stopwatchInterval);
+        stopwatchRunning = false;
+        stopwatchStartBtn.textContent = 'Resume';
+        stopwatchStartBtn.classList.remove('btn-pause');
+        stopwatchStartBtn.classList.add('btn-start');
+        stopwatchLapBtn.disabled = true;
+        return;
+      }
+
+      // Start
+      stopwatchRunning = true;
+      stopwatchStartBtn.textContent = 'Pause';
+      stopwatchStartBtn.classList.remove('btn-start');
+      stopwatchStartBtn.classList.add('btn-pause');
+      stopwatchLapBtn.disabled = false;
+
+      let lastTick = Date.now();
+      stopwatchInterval = setInterval(() => {
+        const now = Date.now();
+        stopwatchElapsed += (now - lastTick);
+        lastTick = now;
+        updateStopwatchDisplay();
+      }, 30);
+    });
+
+    stopwatchLapBtn.addEventListener('click', () => {
+      if (!stopwatchRunning) return;
+      laps.push(stopwatchElapsed);
+      renderLaps();
+    });
+
+    stopwatchResetBtn.addEventListener('click', () => {
+      clearInterval(stopwatchInterval);
+      stopwatchRunning = false;
+      stopwatchElapsed = 0;
+      laps = [];
+      stopwatchStartBtn.textContent = 'Start';
+      stopwatchStartBtn.classList.remove('btn-pause');
+      stopwatchStartBtn.classList.add('btn-start');
+      stopwatchLapBtn.disabled = true;
+      updateStopwatchDisplay();
+      lapsList.innerHTML = '';
+    });
+
+    function renderLaps() {
+      lapsList.innerHTML = '';
+      for (let i = laps.length - 1; i >= 0; i--) {
+        const { main, cs } = formatStopwatch(laps[i]);
+        const div = document.createElement('div');
+        div.className = 'lap-item';
+        div.innerHTML = `<span class="lap-label">Lap ${i + 1}</span><span class="lap-time">${main}.${cs}</span>`;
+        lapsList.appendChild(div);
+      }
+    }
+  </script>
+</body>
+</html>
