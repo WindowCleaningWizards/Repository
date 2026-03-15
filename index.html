@@ -452,6 +452,152 @@
     // Init display
     countdownDisplay.textContent = formatCountdown(getInputMs());
 
+    // ---- Remote Spawn Options ----
+    // Supports URL parameters and postMessage API for remote control.
+    //
+    // URL Parameters:
+    //   ?mode=countdown|stopwatch  - Select mode
+    //   ?h=1&m=30&s=0             - Set countdown time (hours, minutes, seconds)
+    //   ?autostart=true            - Automatically start the timer
+    //
+    // postMessage API (for iframe embedding):
+    //   { action: "spawn", mode: "countdown", hours: 1, minutes: 30, seconds: 0, autostart: true }
+    //   { action: "spawn", mode: "stopwatch", autostart: true }
+    //   { action: "start" }
+    //   { action: "pause" }
+    //   { action: "reset" }
+    //   { action: "lap" }  (stopwatch only)
+    //   { action: "getStatus" }  - replies with current state via postMessage
+
+    function applySpawnOptions(opts) {
+      // Switch mode
+      if (opts.mode === 'stopwatch') {
+        tabs.forEach(t => t.classList.remove('active'));
+        document.querySelector('[data-mode="stopwatch"]').classList.add('active');
+        countdownMode.classList.add('hidden');
+        stopwatchMode.classList.remove('hidden');
+      } else if (opts.mode === 'countdown') {
+        tabs.forEach(t => t.classList.remove('active'));
+        document.querySelector('[data-mode="countdown"]').classList.add('active');
+        countdownMode.classList.remove('hidden');
+        stopwatchMode.classList.add('hidden');
+      }
+
+      // Set countdown time from options
+      if (opts.hours !== undefined) inputH.value = Math.max(0, parseInt(opts.hours) || 0);
+      if (opts.minutes !== undefined) inputM.value = Math.max(0, Math.min(59, parseInt(opts.minutes) || 0));
+      if (opts.seconds !== undefined) inputS.value = Math.max(0, Math.min(59, parseInt(opts.seconds) || 0));
+
+      // Update display after setting values
+      if (opts.hours !== undefined || opts.minutes !== undefined || opts.seconds !== undefined) {
+        countdownDisplay.textContent = formatCountdown(getInputMs());
+      }
+
+      // Auto-start if requested
+      if (opts.autostart) {
+        const activeMode = document.querySelector('.tab.active').dataset.mode;
+        if (activeMode === 'countdown') {
+          countdownStartBtn.click();
+        } else {
+          stopwatchStartBtn.click();
+        }
+      }
+    }
+
+    function getCurrentStatus() {
+      const activeMode = document.querySelector('.tab.active').dataset.mode;
+      if (activeMode === 'countdown') {
+        return {
+          mode: 'countdown',
+          running: countdownRunning,
+          remainingMs: countdownRemaining,
+          totalMs: countdownTotal,
+          finished: countdownRemaining <= 0 && countdownTotal > 0
+        };
+      }
+      return {
+        mode: 'stopwatch',
+        running: stopwatchRunning,
+        elapsedMs: stopwatchElapsed,
+        lapCount: laps.length,
+        laps: laps.slice()
+      };
+    }
+
+    function handleRemoteAction(data) {
+      if (!data || typeof data !== 'object') return;
+
+      switch (data.action) {
+        case 'spawn':
+          // Reset current state first
+          const targetMode = data.mode || 'countdown';
+          if (targetMode === 'countdown') {
+            countdownResetBtn.click();
+          } else {
+            stopwatchResetBtn.click();
+          }
+          applySpawnOptions({
+            mode: targetMode,
+            hours: data.hours,
+            minutes: data.minutes,
+            seconds: data.seconds,
+            autostart: data.autostart
+          });
+          break;
+        case 'start':
+          {
+            const mode = document.querySelector('.tab.active').dataset.mode;
+            if (mode === 'countdown' && !countdownRunning) countdownStartBtn.click();
+            if (mode === 'stopwatch' && !stopwatchRunning) stopwatchStartBtn.click();
+          }
+          break;
+        case 'pause':
+          {
+            const mode = document.querySelector('.tab.active').dataset.mode;
+            if (mode === 'countdown' && countdownRunning) countdownStartBtn.click();
+            if (mode === 'stopwatch' && stopwatchRunning) stopwatchStartBtn.click();
+          }
+          break;
+        case 'reset':
+          {
+            const mode = document.querySelector('.tab.active').dataset.mode;
+            if (mode === 'countdown') countdownResetBtn.click();
+            else stopwatchResetBtn.click();
+          }
+          break;
+        case 'lap':
+          if (stopwatchRunning) stopwatchLapBtn.click();
+          break;
+        case 'getStatus':
+          {
+            const status = getCurrentStatus();
+            if (window.parent !== window) {
+              window.parent.postMessage({ type: 'timerStatus', ...status }, '*');
+            }
+          }
+          break;
+      }
+    }
+
+    // Listen for postMessage commands from parent window
+    window.addEventListener('message', (event) => {
+      handleRemoteAction(event.data);
+    });
+
+    // Parse URL parameters on load
+    (function initFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const opts = {};
+      if (params.has('mode')) opts.mode = params.get('mode');
+      if (params.has('h')) opts.hours = params.get('h');
+      if (params.has('m')) opts.minutes = params.get('m');
+      if (params.has('s')) opts.seconds = params.get('s');
+      if (params.has('autostart')) opts.autostart = params.get('autostart') === 'true';
+      if (Object.keys(opts).length > 0) {
+        applySpawnOptions(opts);
+      }
+    })();
+
     // ---- Stopwatch ----
     const stopwatchDisplay = document.getElementById('stopwatch-display');
     const stopwatchStartBtn = document.getElementById('stopwatch-start');
